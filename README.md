@@ -6,6 +6,8 @@ A loopback reverse proxy where bodies are JSON documents, not bytes. No GSON, no
 schema, no model classes: `Json` parses arbitrary blobs into plain
 `Map`/`List`/`String`/`Number`/`Boolean` and writes them back.
 
+[![Discord](https://img.shields.io/discord/1197794960985043034?style=for-the-badge&label=Discord&color=rgb(88%2C%20101%2C%20242)%20)](https://discord.gg/BFDWmPfmXg)
+
 ## Use it
 
 ```kotlin
@@ -92,3 +94,11 @@ request body, response headers, the response — and `upstream_response` when a
 rule changed it. 
 
 Control endpoints are matched before the rules and never forwarded.
+
+## Disclaimer
+
+This project is intended for educational purposes only. We are not responsible for any damage caused by this project.
+
+## License
+
+GPLv3 © Prometheus Reengineering
