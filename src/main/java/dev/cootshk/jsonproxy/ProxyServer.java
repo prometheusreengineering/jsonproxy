@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import dev.cootshk.jsonproxy.Http.Exchange;
 import dev.cootshk.jsonproxy.Http.Origin;
@@ -32,6 +33,7 @@ import dev.cootshk.jsonproxy.Http.Res;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * A loopback reverse proxy that speaks JSON. Embed it:
@@ -72,7 +74,7 @@ public final class ProxyServer {
     private HttpServer server;
     private ExecutorService pool;
 
-    public ProxyServer(Config config) {
+    public ProxyServer(@NotNull Config config) {
         this.config = config;
         this.log = LogManager.getLogger(config.label);
     }
@@ -80,7 +82,14 @@ public final class ProxyServer {
     public void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), config.port), 64);
         server.createContext("/", this::handle);
-        pool = Executors.newFixedThreadPool(8);
+        // Daemon threads: embedded in a game, the proxy must not hold the JVM
+        // open after the host decides to quit.
+        AtomicInteger n = new AtomicInteger();
+        pool = Executors.newFixedThreadPool(8, r -> {
+            Thread t = new Thread(r, config.label + "-" + n.incrementAndGet());
+            t.setDaemon(true);
+            return t;
+        });
         server.setExecutor(pool);
         server.start();
         log.info("listening on http://127.0.0.1:{}  ->  {}", config.port,
@@ -97,13 +106,12 @@ public final class ProxyServer {
 
     // ---- pipeline -----------------------------------------------------------
 
-    private void handle(HttpExchange http) {
+    private void handle(@NotNull HttpExchange http) {
         long started = System.nanoTime();
         Req req;
         try (InputStream in = http.getRequestBody()) {
             String path = http.getRequestURI().getRawPath();
-            String route = !config.routePrefix.isEmpty() && path.startsWith(config.routePrefix)
-                    ? path.substring(config.routePrefix.length()) : path;
+            String route = stripPrefix(path);
             req = new Req(http.getRequestMethod(), path, route, http.getRequestURI().getRawQuery(),
                     new LinkedHashMap<>(http.getRequestHeaders()), in.readAllBytes());
         } catch (IOException e) {
@@ -163,17 +171,19 @@ public final class ProxyServer {
                     origin = Origin.ERROR;
                     note = " (upstream failed)";
                 }
-                if (origin == Origin.UPSTREAM) {
-                    Res fromUpstream = res;
-                    // 3. response editing, chained
-                    for (Rule r : matched) {
-                        try {
-                            Res out = r.transform(req, res);
-                            if (out != null && out != res) { res = out; origin = Origin.REWRITTEN; note = " (" + r.name() + ")"; }
-                        } catch (Exception e) { ruleError(r, "transform", e); }
-                    }
-                    if (res != fromUpstream) upstreamRes = fromUpstream;
+            }
+
+            // 3. response editing, chained -- over any real answer, upstream's or a
+            //    rule's. Not over ERROR: a 502 is the proxy talking, not the exchange.
+            if (origin == Origin.UPSTREAM || origin == Origin.LOCAL) {
+                Res beforeRewrites = res;
+                for (Rule r : matched) {
+                    try {
+                        Res out = r.transform(req, res);
+                        if (out != null && out != res) { res = out; origin = Origin.REWRITTEN; note = " (" + r.name() + ")"; }
+                    } catch (Exception e) { ruleError(r, "transform", e); }
                 }
+                if (res != beforeRewrites) upstreamRes = beforeRewrites;
             }
 
             // 4. taps, always
@@ -191,19 +201,30 @@ public final class ProxyServer {
             dump("<-", res.status() + " " + origin, res.headers(), res.body());
         }
 
-        try {
+        try (http) {
             send(http, res);
         } catch (IOException io) {
             note += " [send failed: " + io.getMessage() + "]";
         } finally {
-            http.close();
             log.printf(Level.INFO, "%-4s %-44s -> %d %-9s%s  %dB  %dms",
                     req.method(), req.target(), res.status(), origin, note,
                     res.body().length, (System.nanoTime() - started) / 1_000_000);
         }
     }
 
-    private Res control(Req req) {
+    /**
+     * The path with {@link Config#routePrefix} removed, but only when the prefix
+     * ends on a segment boundary -- "/v2" must not turn "/v2000/x" into "000/x".
+     */
+    private String stripPrefix(String path) {
+        String prefix = config.routePrefix;
+        if (prefix.isEmpty() || !path.startsWith(prefix)) return path;
+        if (path.length() == prefix.length()) return "/";
+        if (path.charAt(prefix.length()) != '/') return path;   // not a segment boundary
+        return path.substring(prefix.length());
+    }
+
+    private @NotNull Res control(@NotNull Req req) {
         String p = req.path().substring("/__proxy".length());
         if (p.equals("/rules")) return Res.json(200, ruleNames());
         if (p.equals("/captures")) return Res.json(200, Captures.index());
@@ -215,13 +236,13 @@ public final class ProxyServer {
         return Res.json(404, Json.map("error", "unknown control endpoint"));
     }
 
-    private List<String> ruleNames() {
+    private @NotNull List<String> ruleNames() {
         List<String> names = new ArrayList<>();
         for (Rule r : config.rules) names.add(r.name());
         return names;
     }
 
-    private void ruleError(Rule rule, String phase, Exception e) {
+    private void ruleError(@NotNull Rule rule, String phase, Exception e) {
         log.warn("rule '{}' threw in {}(): {}", rule.name(), phase, e);
     }
 
@@ -264,7 +285,7 @@ public final class ProxyServer {
         }
     }
 
-    private void dump(String arrow, String line, Map<String, List<String>> headers, byte[] body) {
+    private void dump(String arrow, String line, @NotNull Map<String, List<String>> headers, byte @NotNull [] body) {
         StringBuilder sb = new StringBuilder("  ").append(arrow).append(' ').append(line);
         headers.forEach((k, v) -> sb.append("\n     ").append(k).append(": ").append(String.join(", ", v)));
         if (body.length > 0) {

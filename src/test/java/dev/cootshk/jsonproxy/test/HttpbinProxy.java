@@ -53,14 +53,21 @@ public final class HttpbinProxy implements AutoCloseable {
     private final int requestedPort;
     private int port = -1;
 
-    /** @param port the loopback port to listen on, or 0 to let the OS pick one */
-    public HttpbinProxy(int port) {
+    /**
+     * @param port  the loopback port to listen on, or 0 to let the OS pick one
+     * @param extra rules layered after the header tap, for callers that want to
+     *              answer or rewrite some routes instead of only watching them
+     */
+    public HttpbinProxy(int port, Rule... extra) {
         this.requestedPort = port;
+        List<Rule> rules = new ArrayList<>();
+        rules.add(Rule.tap("print-headers", Match.any(), this::report));
+        rules.addAll(List.of(extra));
         this.proxy = new ProxyServer(new Config()
                 .label("httpbin-proxy")
                 .port(port)
                 .upstream(UPSTREAM)
-                .rules(List.of(Rule.tap("print-headers", Match.any(), this::report))));
+                .rules(rules));
     }
 
     public void start() throws IOException {

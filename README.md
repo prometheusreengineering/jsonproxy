@@ -43,12 +43,12 @@ field can't go stale. `trySetenv` is the non-throwing variant.
 Every rule whose `matches()` passes takes part; there is no first-match-wins
 except where a rule deliberately answers.
 
-| phase | signature             | behaviour                                                                                                                               |
-|-------|-----------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
-| 1     | `onRequest(req)`      | Edit the outgoing request. Chained — each rule sees the previous output.                                                                |
-| 2     | `respond(req)`        | Answer it yourself. First non-null wins, upstream is skipped; **`null` means "not mine"**, which is why writes pass through by default. |
-| 3     | `transform(req, res)` | Edit the response. Chained.                                                                                                             |
-| 4     | `observe(exchange)`   | Read-only tap. Every matching rule, always — upstream, local, or failed.                                                                |
+| phase | signature             | behaviour                                                                                                                             |
+|-------|-----------------------|---------------------------------------------------------------------------------------------------------------------------------------|
+| 1     | `onRequest(req)`      | Edit the outgoing request. Chained — each rule sees the previous output.                                                              |
+| 2     | `respond(req)`        | Answer it yourself. First non-null wins — no later rule's `respond` runs and nothing is sent upstream; **`null` means "not mine"**, which is why writes pass through by default. |
+| 3     | `transform(req, res)` | Edit the response. Chained.                                                        |
+| 4     | `observe(exchange)`   | Read-only tap. Every matching rule, always — upstream, local, or failed.                                                              |
 
 A rule that throws is logged and skipped; it never breaks the request.
 `Exchange` carries both what the client received and, when a rule changed it,

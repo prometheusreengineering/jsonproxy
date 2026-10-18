@@ -1,5 +1,9 @@
 package dev.cootshk.jsonproxy;
 
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
@@ -13,22 +17,29 @@ public final class Http {
                       Map<String, List<String>> headers, byte[] body) {
 
         /** Path + query, as the client asked for it. */
+        @Contract(pure = true)
         public String target() { return query == null || query.isEmpty() ? path : path + "?" + query; }
 
-        public String bodyText() { return new String(body, StandardCharsets.UTF_8); }
+        @Contract(value = " -> new", pure = true)
+        public @NotNull String bodyText() { return new String(body, StandardCharsets.UTF_8); }
 
         /** The request body as JSON, or null if absent / not JSON. */
         public Object json() { return Json.tryParse(body); }
 
         /** The request body as a JSON object (empty if absent / not an object). */
-        public Map<String, Object> jsonObject() { return Json.object(json()); }
+        public @NotNull Map<String, Object> jsonObject() { return Json.object(json()); }
 
-        public Req withBody(byte[] b) { return new Req(method, path, route, query, headers, b); }
+        @Contract("_ -> new")
+        public @NotNull Req withBody(byte[] b) { return new Req(method, path, route, query, headers, b); }
 
-        public Req withJson(Object value) {
-            Req out = withBody(Json.bytes(value));
-            out.headers().put("Content-Type", List.of("application/json"));
-            return out;
+        @Contract("_ -> new")
+        public @NotNull Req withJson(Object value) {
+            // Copy before touching Content-Type: the caller still holds this map,
+            // and a case-variant key would forward two Content-Type headers.
+            Map<String, List<String>> h = new java.util.LinkedHashMap<>(headers);
+            h.keySet().removeIf(k -> k.equalsIgnoreCase("Content-Type"));
+            h.put("Content-Type", List.of("application/json"));
+            return new Req(method, path, route, query, h, Json.bytes(value));
         }
 
         public String header(String name) { return Headers.first(headers, name); }
@@ -38,31 +49,40 @@ public final class Http {
 
     public record Res(int status, Map<String, List<String>> headers, byte[] body) {
 
-        public static Res json(int status, Object value) { return jsonText(status, Json.write(value)); }
+        @Contract("_, _ -> new")
+        public static @NotNull Res json(int status, Object value) { return jsonText(status, Json.write(value)); }
 
-        public static Res jsonText(int status, String rawJson) {
+        @Contract("_, _ -> new")
+        public static @NotNull Res jsonText(int status, @NotNull String rawJson) {
             return new Res(status, Headers.of("Content-Type", "application/json"),
                     rawJson.getBytes(StandardCharsets.UTF_8));
         }
 
-        public static Res text(int status, String body) {
+        @Contract("_, _ -> new")
+        public static @NotNull Res text(int status, @NotNull String body) {
             return new Res(status, Headers.of("Content-Type", "text/plain; charset=utf-8"),
                     body.getBytes(StandardCharsets.UTF_8));
         }
 
-        public static Res empty(int status) { return new Res(status, Map.of(), new byte[0]); }
+        @Contract("_ -> new")
+        public static @NotNull Res empty(int status) { return new Res(status, Map.of(), new byte[0]); }
 
-        public String bodyText() { return new String(body, StandardCharsets.UTF_8); }
+        @Contract(value = " -> new", pure = true)
+        public @NotNull String bodyText() { return new String(body, StandardCharsets.UTF_8); }
 
         /** The response body as JSON, or null if absent / not JSON. */
         public Object json() { return Json.tryParse(body); }
 
-        public Map<String, Object> jsonObject() { return Json.object(json()); }
+        public @NotNull Map<String, Object> jsonObject() { return Json.object(json()); }
 
-        public Res withBody(byte[] b) { return new Res(status, headers, b); }
-        public Res withBody(String b) { return withBody(b.getBytes(StandardCharsets.UTF_8)); }
-        public Res withJson(Object value) { return withBody(Json.bytes(value)); }
-        public Res withStatus(int s) { return new Res(s, headers, body); }
+        @Contract("_ -> new")
+        public @NotNull Res withBody(byte[] b) { return new Res(status, headers, b); }
+        @Contract("_ -> new")
+        public @NotNull Res withBody(@NotNull String b) { return withBody(b.getBytes(StandardCharsets.UTF_8)); }
+        @Contract("_ -> new")
+        public @NotNull Res withJson(Object value) { return withBody(Json.bytes(value)); }
+        @Contract("_ -> new")
+        public @NotNull Res withStatus(int s) { return new Res(s, headers, body); }
 
         public String header(String name) { return Headers.first(headers, name); }
 
@@ -76,8 +96,9 @@ public final class Http {
      * One completed request/response pair, handed to every matching tap.
      *
      * @param res      what the client actually received (after any rewrite)
-     * @param upstream what upstream said before rewrites, or null if the exchange
-     *                 never went upstream or no rule changed it
+     * @param upstream the answer as it stood before any rewrite -- upstream's own,
+     *                 or the one a rule gave in respond() -- or null when no rule
+     *                 changed it
      */
     public record Exchange(Req req, Res res, Res upstream, Origin origin, long millis) {
         public Object responseJson() { return res.json(); }
@@ -89,11 +110,12 @@ public final class Http {
     }
 
     static final class Headers {
-        static Map<String, List<String>> of(String name, String value) {
+        @Contract("_, _ -> new")
+        static @NotNull Map<String, List<String>> of(String name, String value) {
             return new java.util.LinkedHashMap<>(Map.of(name, List.of(value)));
         }
 
-        static String first(Map<String, List<String>> headers, String name) {
+        static @Nullable String first(@NotNull Map<String, List<String>> headers, String name) {
             for (var e : headers.entrySet()) {
                 if (e.getKey().equalsIgnoreCase(name) && !e.getValue().isEmpty()) return e.getValue().get(0);
             }

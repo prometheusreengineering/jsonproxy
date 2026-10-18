@@ -14,17 +14,20 @@ import dev.cootshk.jsonproxy.Http.Res;
  * Per request the proxy runs, in order:
  *   1. onRequest(req)       -- edit the outgoing request (body, JSON, headers).
  *                              Chained: each rule sees the previous one's output.
- *   2. respond(req)         -- answer it yourself. First non-null wins and upstream
- *                              is skipped; returning null means "not mine", so a
- *                              write is only cancelled when a rule chooses to.
- *   3. transform(req, res)  -- edit the response. Chained, same as onRequest.
+ *   2. respond(req)         -- answer it yourself. First non-null wins: no later
+ *                              rule's respond() is called and nothing is sent
+ *                              upstream. Returning null means "not mine", so a
+ *                              write is only canceled when a rule chooses to.
+ *   2.5. Request is sent upstream (assuming no respond() returned non-null).
+ *   3. transform(req, res)  -- edit the response, whoever produced it: upstream's
+ *                              answer or a rule's. Chained, same as onRequest.
  *   4. observe(exchange)    -- read-only tap. Every matching rule, always, including
- *                              locally-answered and failed exchanges.
+ *                              locally answered and failed exchanges.
  * <br>
  * A rule that throws is logged and skipped; it never breaks the request.
  * <br>
  * The *Json builders hand you parsed JSON (plain Map/List/String/Number/Boolean,
- * see {@link Json}) and re-serialise whatever you return -- the document is yours
+ * see {@link Json}) and re-serialize whatever you return -- the document is yours
  * to mutate in place. Return null from an editor to leave the body untouched; a
  * non-JSON body passes through them untouched either way.
  */
@@ -36,10 +39,17 @@ public interface Rule {
     /** Edit the request before it goes upstream. Return it unchanged for a no-op. */
     default Req onRequest(Req req) throws Exception { return req; }
 
-    /** Answer the request yourself. Return null to let it go upstream. */
+    /**
+     * Answer the request yourself, so nothing is sent upstream. Return null to
+     * let it go. The first rule to answer ends this phase; the exchange then
+     * carries on through transform() and observe() as any other would.
+     */
     default Res respond(Req req) throws Exception { return null; }
 
-    /** Edit the response on its way back. Return it unchanged for a no-op. */
+    /**
+     * Edit the response on its way back -- upstream's, or one a rule answered
+     * with. Return it unchanged for a no-op.
+     */
     default Res transform(Req req, Res res) throws Exception { return res; }
 
     /** Read-only tap: mutating nothing, seeing everything. */
