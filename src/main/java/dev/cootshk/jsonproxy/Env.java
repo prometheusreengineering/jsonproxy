@@ -65,7 +65,7 @@ public final class Env {
         }
     }
 
-    /** Unwrap Collections$UnmodifiableMap and write through to the backing map. */
+    /** Modify an UnmodifiableMap */
     @SuppressWarnings("unchecked")
     private static void inPlace(String name, String value) throws Exception {
         if (unsafe == null) throw new IllegalStateException("cannot setenv via inPlace: Unsafe unavailable");

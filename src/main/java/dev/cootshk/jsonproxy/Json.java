@@ -24,6 +24,7 @@ import java.util.Map;
  * }</pre>
  */
 @NotNullByDefault
+@SuppressWarnings({"unused", "UnstableApiUsage"})
 public final class Json {
     private Json() {}
 

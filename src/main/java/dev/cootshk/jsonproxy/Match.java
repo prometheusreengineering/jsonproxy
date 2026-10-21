@@ -16,7 +16,7 @@ import org.jetbrains.annotations.NotNullByDefault;
  * Globs: '*' matches within one segment, '**' matches across segments.
  */
 @NotNullByDefault
-@SuppressWarnings("unused")
+@SuppressWarnings({"unused","UnstableApiUsage"})
 public final class Match {
     private Match() {}
 
@@ -34,6 +34,7 @@ public final class Match {
     public static Predicate<Req> get(String glob) { return method("GET").and(route(glob)); }
     public static Predicate<Req> put(String glob) { return method("PUT").and(route(glob)); }
     public static Predicate<Req> post(String glob) { return method("POST").and(route(glob)); }
+    public static Predicate<Req> patch(String glob) { return method("PATCH").and(route(glob)); }
     public static Predicate<Req> delete(String glob) { return method("DELETE").and(route(glob)); }
 
     /** Request body contains this substring -- handy for conditional writes. */
