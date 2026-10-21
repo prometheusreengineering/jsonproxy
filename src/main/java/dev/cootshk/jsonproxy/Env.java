@@ -51,6 +51,12 @@ public final class Env {
             }
         }
 
+        try {
+            caseInsensitive(name, value);
+        } catch (Throwable t) {
+            if (primary == null) primary = t;
+        }
+
         String now = System.getenv(name);
         if (!value.equals(now)) {
             throw new IllegalStateException("setenv did not set env " + name + "=" + now +
@@ -67,8 +73,25 @@ public final class Env {
         Field m = Class.forName("java.util.Collections$UnmodifiableMap").getDeclaredField("m");
         Map<String, String> backing = (Map<String, String>) unsafe.getObject(ro, unsafe.objectFieldOffset(m));
         // invokeinterface Map.put -- the impl (ProcessEnvironment$StringEnvironment on unix,
-        // a case-insensitive TreeMap on Windows) stays inaccessible, which is fine.
+        // ProcessEnvironment itself on Windows) stays inaccessible, which is fine.
         backing.put(name, value);
+    }
+
+    /**
+     * Windows only: System.getenv(String) reads ProcessEnvironment.theCaseInsensitiveEnvironment,
+     * a separate TreeMap copy, not the map behind System.getenv(). No-op elsewhere.
+     */
+    @SuppressWarnings("unchecked")
+    private static void caseInsensitive(String name, String value) throws Exception {
+        Field f;
+        try {
+            f = Class.forName("java.lang.ProcessEnvironment").getDeclaredField("theCaseInsensitiveEnvironment");
+        } catch (NoSuchFieldException e) {
+            return;
+        }
+        Unsafe u = unsafe != null ? unsafe : unsafe();
+        Map<String, String> ci = (Map<String, String>) u.getObject(u.staticFieldBase(f), u.staticFieldOffset(f));
+        ci.put(name, value);
     }
 
     /** Fallback: replace ProcessEnvironment.theUnmodifiableEnvironment entirely. */
