@@ -1,4 +1,4 @@
-package dev.cootshk.jsonproxy;
+package ing.prometheusreengineer.jsonproxy;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -25,10 +25,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import dev.cootshk.jsonproxy.Http.Exchange;
-import dev.cootshk.jsonproxy.Http.Origin;
-import dev.cootshk.jsonproxy.Http.Req;
-import dev.cootshk.jsonproxy.Http.Res;
+import ing.prometheusreengineer.jsonproxy.Http.Exchange;
+import ing.prometheusreengineer.jsonproxy.Http.Origin;
+import ing.prometheusreengineer.jsonproxy.Http.Req;
+import ing.prometheusreengineer.jsonproxy.Http.Res;
 
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;

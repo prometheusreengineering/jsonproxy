@@ -1,6 +1,6 @@
 # jsonproxy
 
-`dev.cootshk:jsonproxy:1.0.0`
+`ing.prometheusreengineer:jsonproxy:1.0.0`
 
 A loopback reverse proxy where bodies are JSON documents, not bytes. No GSON, no
 schema, no model classes: `Json` parses arbitrary blobs into plain
@@ -12,11 +12,11 @@ schema, no model classes: `Json` parses arbitrary blobs into plain
 
 ```kotlin
 repositories {
-    maven("https://cootshk.dev/maven")
+    maven("https://maven.prometheusreengineer.ing")
 }
 
 dependencies {
-    implementation("dev.cootshk:jsonproxy:1.0.0")
+    implementation("ing.prometheusreengineer:jsonproxy:1.0.0")
 }
 ```
 

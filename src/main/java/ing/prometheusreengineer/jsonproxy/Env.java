@@ -1,4 +1,4 @@
-package dev.cootshk.jsonproxy;
+package ing.prometheusreengineer.jsonproxy;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;

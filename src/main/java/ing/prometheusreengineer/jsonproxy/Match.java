@@ -1,10 +1,10 @@
-package dev.cootshk.jsonproxy;
+package ing.prometheusreengineer.jsonproxy;
 
 import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
-import dev.cootshk.jsonproxy.Http.Req;
+import ing.prometheusreengineer.jsonproxy.Http.Req;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.NotNullByDefault;

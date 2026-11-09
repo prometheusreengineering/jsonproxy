@@ -1,10 +1,10 @@
-package dev.cootshk.jsonproxy;
+package ing.prometheusreengineer.jsonproxy;
 
 import java.util.function.Predicate;
 
-import dev.cootshk.jsonproxy.Http.Exchange;
-import dev.cootshk.jsonproxy.Http.Req;
-import dev.cootshk.jsonproxy.Http.Res;
+import ing.prometheusreengineer.jsonproxy.Http.Exchange;
+import ing.prometheusreengineer.jsonproxy.Http.Req;
+import ing.prometheusreengineer.jsonproxy.Http.Res;
 
 /**
  * One hook in the pipeline. Every rule whose {@link #matches} returns true takes

@@ -1,4 +1,4 @@
-package dev.cootshk.jsonproxy;
+package ing.prometheusreengineer.jsonproxy;
 
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;

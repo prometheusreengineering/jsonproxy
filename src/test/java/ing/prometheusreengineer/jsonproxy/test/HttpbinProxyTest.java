@@ -1,11 +1,11 @@
-package dev.cootshk.jsonproxy.test;
+package ing.prometheusreengineer.jsonproxy.test;
 
-import dev.cootshk.jsonproxy.Http.Exchange;
-import dev.cootshk.jsonproxy.Http.Origin;
-import dev.cootshk.jsonproxy.Http.Res;
-import dev.cootshk.jsonproxy.Json;
-import dev.cootshk.jsonproxy.Match;
-import dev.cootshk.jsonproxy.Rule;
+import ing.prometheusreengineer.jsonproxy.Http.Exchange;
+import ing.prometheusreengineer.jsonproxy.Http.Origin;
+import ing.prometheusreengineer.jsonproxy.Http.Res;
+import ing.prometheusreengineer.jsonproxy.Json;
+import ing.prometheusreengineer.jsonproxy.Match;
+import ing.prometheusreengineer.jsonproxy.Rule;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;

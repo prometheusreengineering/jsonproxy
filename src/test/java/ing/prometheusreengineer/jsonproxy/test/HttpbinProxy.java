@@ -1,12 +1,12 @@
-package dev.cootshk.jsonproxy.test;
+package ing.prometheusreengineer.jsonproxy.test;
 
-import dev.cootshk.jsonproxy.Config;
-import dev.cootshk.jsonproxy.Http.Exchange;
-import dev.cootshk.jsonproxy.Http.Res;
-import dev.cootshk.jsonproxy.Json;
-import dev.cootshk.jsonproxy.Match;
-import dev.cootshk.jsonproxy.ProxyServer;
-import dev.cootshk.jsonproxy.Rule;
+import ing.prometheusreengineer.jsonproxy.Config;
+import ing.prometheusreengineer.jsonproxy.Http.Exchange;
+import ing.prometheusreengineer.jsonproxy.Http.Res;
+import ing.prometheusreengineer.jsonproxy.Json;
+import ing.prometheusreengineer.jsonproxy.Match;
+import ing.prometheusreengineer.jsonproxy.ProxyServer;
+import ing.prometheusreengineer.jsonproxy.Rule;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -31,7 +31,7 @@ import java.util.TreeMap;
  * see what the client sent, what actually reached upstream, and what came back:
  *
  * <pre>{@code
- *   java -cp jsonproxy-testmod.jar:jsonproxy.jar dev.cootshk.jsonproxy.test.HttpbinProxy
+ *   java -cp jsonproxy-testmod.jar:jsonproxy.jar ing.prometheusreengineer.jsonproxy.test.HttpbinProxy
  *   java ... HttpbinProxy --serve --port 8102     # stay up and keep proxying
  * }</pre>
  *
