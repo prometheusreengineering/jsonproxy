@@ -85,9 +85,10 @@ public final class ProxyServer {
         });
         server.setExecutor(pool);
         server.start();
-        log.info("listening on http://127.0.0.1:{}  ->  {}", config.port,
-                config.offline ? "(offline: local rules only)" : config.upstream);
-        log.info("rules: {}", ruleNames());
+        // plain strings: Minecraft 1.8.9's log4j (2.0-beta9) has only the varargs overloads
+        log.info("listening on http://127.0.0.1:" + config.port + "  ->  "
+                + (config.offline ? "(offline: local rules only)" : config.upstream));
+        log.info("rules: " + ruleNames());
     }
 
     public void stop() {
@@ -238,7 +239,7 @@ public final class ProxyServer {
     }
 
     private void ruleError(@NotNull Rule rule, String phase, Exception e) {
-        log.warn("rule '{}' threw in {}(): {}", rule.name(), phase, e);
+        log.warn("rule '" + rule.name() + "' threw in " + phase + "()", e);
     }
 
     // ---- upstream -----------------------------------------------------------
@@ -288,7 +289,7 @@ public final class ProxyServer {
             String s = json != null ? Json.pretty(json) : new String(body, StandardCharsets.UTF_8);
             sb.append("\n     ").append(s.replace("\n", "\n     "));
         }
-        log.info(sb);
+        log.info(sb.toString());
     }
 
     // ---- standalone ---------------------------------------------------------
