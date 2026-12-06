@@ -1,6 +1,6 @@
 # jsonproxy
 
-`ing.prometheusreengineer:jsonproxy:2.0.0`
+`ing.prometheusreengineer:jsonproxy:2.0.1`
 
 A loopback reverse proxy where bodies are JSON documents, not bytes. No GSON, no
 schema, no model classes: `Json` parses arbitrary blobs into plain
@@ -16,7 +16,7 @@ repositories {
 }
 
 dependencies {
-    implementation("ing.prometheusreengineer:jsonproxy:2.0.0")
+    implementation("ing.prometheusreengineer:jsonproxy:2.0.1")
 }
 ```
 
@@ -88,7 +88,12 @@ exist for non-JSON traffic. For anything fancier, implement `Rule` directly.
 (`Captures.latest("get.profile.me")`, `latestJson(...)`) and a JSON envelope per
 exchange under `captures/` holding method, target, status, origin, timing, the
 request body, response headers, the response — and `upstream_response` when a
-rule changed it. 
+rule changed it.
+
+Logs and captures get pasted into bug reports, so they never hold secrets:
+query values are written as `***` (`/has-joined/name?token=***`), and so are
+credential headers (`Authorization`, `Cookie`, `Set-Cookie`, ...). Bodies are
+kept as they are.
 
 Control endpoints are matched before the rules and never forwarded.
 
