@@ -88,7 +88,7 @@ public final class Captures {
     private static Object envelope(Exchange x) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("method", x.req().method());
-        m.put("target", x.req().target());
+        m.put("target", Redact.target(x.req().path(), x.req().query()));
         m.put("status", (long) x.res().status());
         m.put("origin", x.origin().toString());
         m.put("ms", x.millis());
@@ -105,7 +105,7 @@ public final class Captures {
 
     private static Map<String, Object> headerMap(Exchange x) {
         Map<String, Object> h = new LinkedHashMap<>();
-        x.res().headers().forEach((k, v) -> h.put(k, String.join(", ", v)));
+        x.res().headers().forEach((k, v) -> h.put(k, String.join(", ", Redact.header(k, v))));
         return h;
     }
 }

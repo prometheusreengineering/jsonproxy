@@ -191,7 +191,7 @@ public final class ProxyServer {
         }
 
         if (config.verbose) {
-            dump("->", req.method() + " " + req.target(), req.headers(), req.body());
+            dump("->", req.method() + " " + Redact.target(req.path(), req.query()), req.headers(), req.body());
             dump("<-", res.status() + " " + origin, res.headers(), res.body());
         }
 
@@ -203,7 +203,7 @@ public final class ProxyServer {
             http.close();
             // String.format, not Logger.printf: Minecraft 1.8.9 ships log4j 2.0-beta9
             log.info(String.format("%-4s %-44s -> %d %-9s%s  %dB  %dms",
-                    req.method(), req.target(), res.status(), origin, note,
+                    req.method(), Redact.target(req.path(), req.query()), res.status(), origin, note,
                     res.body().length, (System.nanoTime() - started) / 1_000_000));
         }
     }
@@ -283,7 +283,7 @@ public final class ProxyServer {
 
     private void dump(String arrow, String line, @NotNull Map<String, List<String>> headers, byte @NotNull [] body) {
         StringBuilder sb = new StringBuilder("  ").append(arrow).append(' ').append(line);
-        headers.forEach((k, v) -> sb.append("\n     ").append(k).append(": ").append(String.join(", ", v)));
+        headers.forEach((k, v) -> sb.append("\n     ").append(k).append(": ").append(String.join(", ", Redact.header(k, v))));
         if (body.length > 0) {
             Object json = Json.tryParse(body);
             String s = json != null ? Json.pretty(json) : new String(body, StandardCharsets.UTF_8);
