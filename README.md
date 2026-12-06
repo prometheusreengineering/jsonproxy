@@ -1,6 +1,6 @@
 # jsonproxy
 
-`ing.prometheusreengineer:jsonproxy:1.1.0`
+`ing.prometheusreengineer:jsonproxy:2.0.0`
 
 A loopback reverse proxy where bodies are JSON documents, not bytes. No GSON, no
 schema, no model classes: `Json` parses arbitrary blobs into plain
@@ -16,7 +16,7 @@ repositories {
 }
 
 dependencies {
-    implementation("ing.prometheusreengineer:jsonproxy:1.1.0")
+    implementation("ing.prometheusreengineer:jsonproxy:2.0.0")
 }
 ```
 
@@ -34,16 +34,6 @@ The jar is Java 8 bytecode, so it runs in any game from Minecraft 1.8.9 on. Upst
 requests go through `java.net.http` on Java 11+ and through `HttpURLConnection` on
 Java 8, which sends PATCH by setting the connection's method field (allowed on 8).
 `-Djsonproxy.upstream=urlconnection` (or `httpclient`) picks one by hand.
-
-## `Env.setenv(name, value)`
-
-Sets an environment variable inside the running JVM, no flags and no agent.
-`System.getenv` never touches libc (`ProcessEnvironment` snapshots `environ()` at
-class-init), so a JNI `setenv` would be invisible; this unwraps the live
-`Collections$UnmodifiableMap` with `Unsafe` and writes through the backing map.
-Mutating in place rather than swapping the static field keeps map identity stable,
-so handles taken earlier stay valid and JIT-folded reads of the `static final`
-field can't go stale. `trySetenv` is the non-throwing variant.
 
 ## The rule pipeline
 
