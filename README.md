@@ -1,6 +1,6 @@
 # jsonproxy
 
-`ing.prometheusreengineer:jsonproxy:1.0.0`
+`ing.prometheusreengineer:jsonproxy:1.1.0`
 
 A loopback reverse proxy where bodies are JSON documents, not bytes. No GSON, no
 schema, no model classes: `Json` parses arbitrary blobs into plain
@@ -16,7 +16,7 @@ repositories {
 }
 
 dependencies {
-    implementation("ing.prometheusreengineer:jsonproxy:1.0.0")
+    implementation("ing.prometheusreengineer:jsonproxy:1.1.0")
 }
 ```
 
@@ -27,6 +27,13 @@ new ProxyServer(new ProxyServer.Config()
         .routePrefix("/v2")          // stripped before rules match
         .rules(MyRules.ALL)).start();
 ```
+
+## Java 8 and newer
+
+The jar is Java 8 bytecode, so it runs in any game from Minecraft 1.8.9 on. Upstream
+requests go through `java.net.http` on Java 11+ and through `HttpURLConnection` on
+Java 8, which sends PATCH by setting the connection's method field (allowed on 8).
+`-Djsonproxy.upstream=urlconnection` (or `httpclient`) picks one by hand.
 
 ## `Env.setenv(name, value)`
 

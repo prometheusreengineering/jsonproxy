@@ -119,15 +119,15 @@ public final class Json {
 
     private static void write(@Nullable Object value, StringBuilder sb, int indent, int depth) {
         if (value == null) { sb.append("null"); return; }
-        if (value instanceof String s) { escape(s, sb); return; }
+        if (value instanceof String) { escape((String) value, sb); return; }
         if (value instanceof Number || value instanceof Boolean) { sb.append(value); return; }
 
         boolean isMap = value instanceof Map;
         if (!isMap && !(value instanceof List)) { escape(String.valueOf(value), sb); return; }
 
         String nl = indent < 0 ? "" : "\n";
-        String pad = indent < 0 ? "" : " ".repeat(indent * (depth + 1));
-        String padEnd = indent < 0 ? "" : " ".repeat(indent * depth);
+        String pad = indent < 0 ? "" : spaces(indent * (depth + 1));
+        String padEnd = indent < 0 ? "" : spaces(indent * depth);
         String colon = indent < 0 ? ":" : ": ";
 
         if (isMap) {
@@ -157,19 +157,25 @@ public final class Json {
         }
     }
 
+    private static String spaces(int count) {
+        char[] chars = new char[count];
+        java.util.Arrays.fill(chars, ' ');
+        return new String(chars);
+    }
+
     private static void escape(String s, StringBuilder sb) {
         sb.append('"');
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             switch (c) {
-                case '"' -> sb.append("\\\"");
-                case '\\' -> sb.append("\\\\");
-                case '\n' -> sb.append("\\n");
-                case '\r' -> sb.append("\\r");
-                case '\t' -> sb.append("\\t");
-                case '\b' -> sb.append("\\b");
-                case '\f' -> sb.append("\\f");
-                default -> { if (c < 0x20) sb.append(String.format("\\u%04x", (int) c)); else sb.append(c); }
+                case '"': sb.append("\\\""); break;
+                case '\\': sb.append("\\\\"); break;
+                case '\n': sb.append("\\n"); break;
+                case '\r': sb.append("\\r"); break;
+                case '\t': sb.append("\\t"); break;
+                case '\b': sb.append("\\b"); break;
+                case '\f': sb.append("\\f"); break;
+                default: if (c < 0x20) sb.append(String.format("\\u%04x", (int) c)); else sb.append(c);
             }
         }
         sb.append('"');
@@ -192,15 +198,15 @@ public final class Json {
             skipWhitespace();
             if (i >= s.length()) throw err("unexpected end");
             char c = s.charAt(i);
-            return switch (c) {
-                case '{' -> parseObject();
-                case '[' -> parseArray();
-                case '"' -> parseString();
-                case 't' -> literal("true", Boolean.TRUE);
-                case 'f' -> literal("false", Boolean.FALSE);
-                case 'n' -> literal("null", null);
-                default -> parseNumber();
-            };
+            switch (c) {
+                case '{': return parseObject();
+                case '[': return parseArray();
+                case '"': return parseString();
+                case 't': return literal("true", Boolean.TRUE);
+                case 'f': return literal("false", Boolean.FALSE);
+                case 'n': return literal("null", null);
+                default: return parseNumber();
+            }
         }
 
         private Map<String, Object> parseObject() {
@@ -244,14 +250,14 @@ public final class Json {
                 if (c != '\\') { sb.append(c); continue; }
                 char e = next();
                 switch (e) {
-                    case '"', '\\', '/' -> sb.append(e);
-                    case 'b' -> sb.append('\b');
-                    case 'f' -> sb.append('\f');
-                    case 'n' -> sb.append('\n');
-                    case 'r' -> sb.append('\r');
-                    case 't' -> sb.append('\t');
-                    case 'u' -> { sb.append((char) Integer.parseInt(s.substring(i, i + 4), 16)); i += 4; }
-                    default -> throw err("bad escape \\" + e);
+                    case '"': case '\\': case '/': sb.append(e); break;
+                    case 'b': sb.append('\b'); break;
+                    case 'f': sb.append('\f'); break;
+                    case 'n': sb.append('\n'); break;
+                    case 'r': sb.append('\r'); break;
+                    case 't': sb.append('\t'); break;
+                    case 'u': sb.append((char) Integer.parseInt(s.substring(i, i + 4), 16)); i += 4; break;
+                    default: throw err("bad escape \\" + e);
                 }
             }
         }

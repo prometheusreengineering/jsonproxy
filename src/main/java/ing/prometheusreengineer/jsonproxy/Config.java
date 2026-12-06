@@ -3,6 +3,8 @@ package ing.prometheusreengineer.jsonproxy;
 import org.jetbrains.annotations.NotNullByDefault;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 @NotNullByDefault
@@ -13,7 +15,7 @@ public final class Config {
     String routePrefix = "";
     boolean offline;
     boolean verbose;
-    List<Rule> rules = List.of();
+    List<Rule> rules = Collections.emptyList();
     String label = "jsonproxy";
 
     public Config port(int v) { port = v; return this; }
@@ -30,7 +32,7 @@ public final class Config {
     }
     public Config offline(boolean v) { offline = v; return this; }
     public Config verbose(boolean v) { verbose = v; return this; }
-    public Config rules(List<Rule> v) { rules = List.copyOf(v); return this; }
+    public Config rules(List<Rule> v) { rules = Collections.unmodifiableList(new ArrayList<>(v)); return this; }
     /** Doubles as the log4j logger name, so each proxy is filterable on its own. */
     public Config label(String v) { label = v; return this; }
     public Config captureDir(Path v) { Captures.directory(v); return this; }

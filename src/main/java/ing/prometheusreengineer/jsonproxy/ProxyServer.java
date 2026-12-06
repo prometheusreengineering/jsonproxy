@@ -8,14 +8,11 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -30,7 +27,6 @@ import ing.prometheusreengineer.jsonproxy.Http.Origin;
 import ing.prometheusreengineer.jsonproxy.Http.Req;
 import ing.prometheusreengineer.jsonproxy.Http.Res;
 
-import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
@@ -58,19 +54,16 @@ public final class ProxyServer {
 
 
 
-    private static final Set<String> DROP_REQUEST = Set.of(
+    private static final Set<String> DROP_REQUEST = new HashSet<>(Arrays.asList(
             "host", "connection", "keep-alive", "transfer-encoding", "upgrade", "expect",
             "content-length", "proxy-connection",
-            "accept-encoding"); // ask upstream for identity; never hand the client gzip it didn't request
-    private static final Set<String> DROP_RESPONSE = Set.of(
-            "connection", "keep-alive", "transfer-encoding", "content-length", "content-encoding");
+            "accept-encoding")); // ask upstream for identity; never hand the client gzip it didn't request
+    private static final Set<String> DROP_RESPONSE = new HashSet<>(Arrays.asList(
+            "connection", "keep-alive", "transfer-encoding", "content-length", "content-encoding"));
 
     private final Config config;
     private final Logger log;
-    private final HttpClient client = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NEVER) // the client decides about redirects, not us
-            .build();
+    private final Upstream upstream = Upstream.create();
     private HttpServer server;
     private ExecutorService pool;
 
@@ -92,9 +85,10 @@ public final class ProxyServer {
         });
         server.setExecutor(pool);
         server.start();
-        log.info("listening on http://127.0.0.1:{}  ->  {}", config.port,
-                config.offline ? "(offline: local rules only)" : config.upstream);
-        log.info("rules: {}", ruleNames());
+        // plain strings: Minecraft 1.8.9's log4j (2.0-beta9) has only the varargs overloads
+        log.info("listening on http://127.0.0.1:" + config.port + "  ->  "
+                + (config.offline ? "(offline: local rules only)" : config.upstream));
+        log.info("rules: " + ruleNames());
     }
 
     public void stop() {
@@ -113,7 +107,7 @@ public final class ProxyServer {
             String path = http.getRequestURI().getRawPath();
             String route = stripPrefix(path);
             req = new Req(http.getRequestMethod(), path, route, http.getRequestURI().getRawQuery(),
-                    new LinkedHashMap<>(http.getRequestHeaders()), in.readAllBytes());
+                    new LinkedHashMap<>(http.getRequestHeaders()), readAll(in));
         } catch (IOException e) {
             http.close();
             return;
@@ -201,14 +195,16 @@ public final class ProxyServer {
             dump("<-", res.status() + " " + origin, res.headers(), res.body());
         }
 
-        try (http) {
+        try {
             send(http, res);
         } catch (IOException io) {
             note += " [send failed: " + io.getMessage() + "]";
         } finally {
-            log.printf(Level.INFO, "%-4s %-44s -> %d %-9s%s  %dB  %dms",
+            http.close();
+            // String.format, not Logger.printf: Minecraft 1.8.9 ships log4j 2.0-beta9
+            log.info(String.format("%-4s %-44s -> %d %-9s%s  %dB  %dms",
                     req.method(), req.target(), res.status(), origin, note,
-                    res.body().length, (System.nanoTime() - started) / 1_000_000);
+                    res.body().length, (System.nanoTime() - started) / 1_000_000));
         }
     }
 
@@ -243,33 +239,33 @@ public final class ProxyServer {
     }
 
     private void ruleError(@NotNull Rule rule, String phase, Exception e) {
-        log.warn("rule '{}' threw in {}(): {}", rule.name(), phase, e);
+        log.warn("rule '" + rule.name() + "' threw in " + phase + "()", e);
     }
 
     // ---- upstream -----------------------------------------------------------
 
     private Res forward(Req req) throws IOException, InterruptedException {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(config.upstream + req.target()))
-                .timeout(Duration.ofSeconds(20))
-                .method(req.method(), req.body().length == 0
-                        ? HttpRequest.BodyPublishers.noBody()
-                        : HttpRequest.BodyPublishers.ofByteArray(req.body()));
-
+        Map<String, List<String>> sent = new LinkedHashMap<>();
         req.headers().forEach((name, values) -> {
-            if (DROP_REQUEST.contains(name.toLowerCase(Locale.ROOT))) return;
-            for (String v : values) b.header(name, v);
+            if (!DROP_REQUEST.contains(name.toLowerCase(Locale.ROOT))) sent.put(name, values);
         });
 
-        HttpResponse<byte[]> up = client.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
+        Upstream.Answer up = upstream.send(req.method(), config.upstream + req.target(), sent, req.body());
 
         Map<String, List<String>> headers = new LinkedHashMap<>();
-        up.headers().map().forEach((name, values) -> {
-            if (name.startsWith(":")) return; // HTTP/2 pseudo-headers are not real headers
+        up.headers.forEach((name, values) -> {
             // Response headers can carry state the client needs (an API that rotates
             // its access token out of Authorization), so keep all but hop-by-hop.
             if (!DROP_RESPONSE.contains(name.toLowerCase(Locale.ROOT))) headers.put(name, values);
         });
-        return new Res(up.statusCode(), headers, up.body());
+        return new Res(up.status, headers, up.body);
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+        return out.toByteArray();
     }
 
     private void send(HttpExchange http, Res res) throws IOException {
@@ -293,7 +289,7 @@ public final class ProxyServer {
             String s = json != null ? Json.pretty(json) : new String(body, StandardCharsets.UTF_8);
             sb.append("\n     ").append(s.replace("\n", "\n     "));
         }
-        log.info(sb);
+        log.info(sb.toString());
     }
 
     // ---- standalone ---------------------------------------------------------
@@ -303,15 +299,14 @@ public final class ProxyServer {
         List<String> a = Arrays.asList(args);
         for (int i = 0; i < a.size(); i++) {
             switch (a.get(i)) {
-                case "--port" -> config.port(Integer.parseInt(a.get(++i)));
-                case "--upstream" -> config.upstream(a.get(++i));
-                case "--prefix" -> config.routePrefix(a.get(++i));
-                case "--offline" -> config.offline(true);
-                case "-v", "--verbose" -> config.verbose(true);
-                default -> {
+                case "--port": config.port(Integer.parseInt(a.get(++i))); break;
+                case "--upstream": config.upstream(a.get(++i)); break;
+                case "--prefix": config.routePrefix(a.get(++i)); break;
+                case "--offline": config.offline(true); break;
+                case "-v": case "--verbose": config.verbose(true); break;
+                default:
                     System.err.println("usage: ProxyServer --upstream URL [--port N] [--prefix /v2] [--offline] [-v]");
                     System.exit(2);
-                }
             }
         }
         if (config.upstream.isEmpty() && !config.offline) {

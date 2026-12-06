@@ -2,9 +2,9 @@ package ing.prometheusreengineer.jsonproxy;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import sun.misc.Unsafe;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -15,6 +15,7 @@ import java.util.Map;
 public final class Env {
     private static final Logger logger = LogManager.getLogger("jsonproxy");
 
+    /** sun.misc.Unsafe, used through reflection: javac's --release 8 doesn't expose it. */
     private static final Unsafe unsafe;
 
     static {
@@ -106,27 +107,42 @@ public final class Env {
         u.putObject(base, off, Collections.unmodifiableMap(copy));
     }
 
-    @SuppressWarnings("unchecked")
     private static Unsafe unsafe() throws Exception {
+        Class<?> type = Class.forName("sun.misc.Unsafe");
+        Object instance;
         try {
-            // 1: .getUnsafe()
-            return Unsafe.getUnsafe();
-        } catch (SecurityException t) {
-            try {
-                // 2: .theUnsafe
-                Field f = Unsafe.class.getDeclaredField("theUnsafe");
-                f.setAccessible(true);
-                return (Unsafe) f.get(null);
-            } catch (Exception e) {
-                // 3: System class loader .getUnsafe()
-                Class<Unsafe> c = (Class<Unsafe>) ClassLoader.getSystemClassLoader().loadClass("sun.misc.Unsafe");
-                try {
-                    return (Unsafe) c.getDeclaredMethod("getUnsafe").invoke(null);
-                } catch (Exception ex) {
-                    // 4: System class loader .theUnsafe
-                    return (Unsafe) c.getDeclaredField("theUnsafe").get(null);
-                }
-            }
+            // 1: .theUnsafe (getUnsafe() refuses callers outside the boot class path)
+            Field f = type.getDeclaredField("theUnsafe");
+            f.setAccessible(true);
+            instance = f.get(null);
+        } catch (Exception e) {
+            // 2: System class loader .theUnsafe
+            Field f = ClassLoader.getSystemClassLoader().loadClass("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+            f.setAccessible(true);
+            instance = f.get(null);
+            type = instance.getClass();
         }
+        return new Unsafe(type, instance);
+    }
+
+    /** The few sun.misc.Unsafe methods this needs. */
+    private static final class Unsafe {
+        private final Object instance;
+        private final Method getObject, putObject, objectFieldOffset, staticFieldBase, staticFieldOffset;
+
+        Unsafe(Class<?> type, Object instance) throws NoSuchMethodException {
+            this.instance = instance;
+            getObject = type.getMethod("getObject", Object.class, long.class);
+            putObject = type.getMethod("putObject", Object.class, long.class, Object.class);
+            objectFieldOffset = type.getMethod("objectFieldOffset", Field.class);
+            staticFieldBase = type.getMethod("staticFieldBase", Field.class);
+            staticFieldOffset = type.getMethod("staticFieldOffset", Field.class);
+        }
+
+        Object getObject(Object base, long offset) throws Exception { return getObject.invoke(instance, base, offset); }
+        void putObject(Object base, long offset, Object value) throws Exception { putObject.invoke(instance, base, offset, value); }
+        long objectFieldOffset(Field field) throws Exception { return (Long) objectFieldOffset.invoke(instance, field); }
+        Object staticFieldBase(Field field) throws Exception { return staticFieldBase.invoke(instance, field); }
+        long staticFieldOffset(Field field) throws Exception { return (Long) staticFieldOffset.invoke(instance, field); }
     }
 }

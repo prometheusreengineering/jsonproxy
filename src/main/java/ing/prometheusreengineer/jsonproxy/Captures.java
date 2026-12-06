@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -33,7 +35,7 @@ public final class Captures {
 
     private Captures() {}
 
-    private static volatile Path dir = Path.of("captures");
+    private static volatile Path dir = Paths.get("captures");
     private static volatile boolean toDisk = true;
     private static final Map<String, Exchange> LATEST = new ConcurrentHashMap<>();
     private static final AtomicInteger SEQ = new AtomicInteger();
@@ -47,7 +49,7 @@ public final class Captures {
         try {
             Files.createDirectories(dir);
             String file = String.format("%04d-%s.json", SEQ.incrementAndGet(), slug(x.req()));
-            Files.writeString(dir.resolve(file), Json.pretty(envelope(x)) + "\n", StandardCharsets.UTF_8);
+            Files.write(dir.resolve(file), (Json.pretty(envelope(x)) + "\n").getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             LOG.warn("capture write failed", e);
         }
@@ -62,7 +64,7 @@ public final class Captures {
         return x == null ? null : x.res().json();
     }
 
-    public static @Unmodifiable Map<String, Exchange> all() { return Map.copyOf(LATEST); }
+    public static @Unmodifiable Map<String, Exchange> all() { return Collections.unmodifiableMap(new LinkedHashMap<>(LATEST)); }
 
     public static String slug(Req req) {
         return (req.method() + req.route()).toLowerCase(Locale.ROOT)
