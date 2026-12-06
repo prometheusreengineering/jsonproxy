@@ -5,6 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -13,8 +15,32 @@ import java.util.Map;
 public final class Http {
     private Http() {}
 
-    public record Req(String method, String path, String route, String query,
-                      Map<String, List<String>> headers, byte[] body) {
+    public static final class Req {
+        private final String method;
+        private final String path;
+        private final String route;
+        private final String query;
+        private final Map<String, List<String>> headers;
+        private final byte[] body;
+
+        public Req(String method, String path, String route, String query,
+                   Map<String, List<String>> headers, byte[] body) {
+            this.method = method;
+            this.path = path;
+            this.route = route;
+            this.query = query;
+            this.headers = headers;
+            this.body = body;
+        }
+
+        public String method() { return method; }
+        /** The path as the client sent it. */
+        public String path() { return path; }
+        /** {@link #path()} without the server's route prefix. */
+        public String route() { return route; }
+        public String query() { return query; }
+        public Map<String, List<String>> headers() { return headers; }
+        public byte[] body() { return body; }
 
         /** Path + query, as the client asked for it. */
         @Contract(pure = true)
@@ -36,9 +62,9 @@ public final class Http {
         public @NotNull Req withJson(Object value) {
             // Copy before touching Content-Type: the caller still holds this map,
             // and a case-variant key would forward two Content-Type headers.
-            Map<String, List<String>> h = new java.util.LinkedHashMap<>(headers);
+            Map<String, List<String>> h = new LinkedHashMap<>(headers);
             h.keySet().removeIf(k -> k.equalsIgnoreCase("Content-Type"));
-            h.put("Content-Type", List.of("application/json"));
+            h.put("Content-Type", Collections.singletonList("application/json"));
             return new Req(method, path, route, query, h, Json.bytes(value));
         }
 
@@ -47,7 +73,20 @@ public final class Http {
         public boolean isJson() { return Headers.isJson(headers); }
     }
 
-    public record Res(int status, Map<String, List<String>> headers, byte[] body) {
+    public static final class Res {
+        private final int status;
+        private final Map<String, List<String>> headers;
+        private final byte[] body;
+
+        public Res(int status, Map<String, List<String>> headers, byte[] body) {
+            this.status = status;
+            this.headers = headers;
+            this.body = body;
+        }
+
+        public int status() { return status; }
+        public Map<String, List<String>> headers() { return headers; }
+        public byte[] body() { return body; }
 
         @Contract("_, _ -> new")
         public static @NotNull Res json(int status, Object value) { return jsonText(status, Json.write(value)); }
@@ -65,7 +104,7 @@ public final class Http {
         }
 
         @Contract("_ -> new")
-        public static @NotNull Res empty(int status) { return new Res(status, Map.of(), new byte[0]); }
+        public static @NotNull Res empty(int status) { return new Res(status, Collections.emptyMap(), new byte[0]); }
 
         @Contract(value = " -> new", pure = true)
         public @NotNull String bodyText() { return new String(body, StandardCharsets.UTF_8); }
@@ -94,13 +133,32 @@ public final class Http {
 
     /**
      * One completed request/response pair, handed to every matching tap.
-     *
-     * @param res      what the client actually received (after any rewrite)
-     * @param upstream the answer as it stood before any rewrite -- upstream's own,
-     *                 or the one a rule gave in respond() -- or null when no rule
-     *                 changed it
+     * {@link #res()} is what the client actually received (after any rewrite);
+     * {@link #upstream()} is the answer as it stood before any rewrite --
+     * upstream's own, or the one a rule gave in respond() -- or null when no rule
+     * changed it.
      */
-    public record Exchange(Req req, Res res, Res upstream, Origin origin, long millis) {
+    public static final class Exchange {
+        private final Req req;
+        private final Res res;
+        private final Res upstream;
+        private final Origin origin;
+        private final long millis;
+
+        public Exchange(Req req, Res res, Res upstream, Origin origin, long millis) {
+            this.req = req;
+            this.res = res;
+            this.upstream = upstream;
+            this.origin = origin;
+            this.millis = millis;
+        }
+
+        public Req req() { return req; }
+        public Res res() { return res; }
+        public Res upstream() { return upstream; }
+        public Origin origin() { return origin; }
+        public long millis() { return millis; }
+
         public Object responseJson() { return res.json(); }
         public Object requestJson() { return req.json(); }
 
@@ -112,11 +170,13 @@ public final class Http {
     static final class Headers {
         @Contract("_, _ -> new")
         static @NotNull Map<String, List<String>> of(String name, String value) {
-            return new java.util.LinkedHashMap<>(Map.of(name, List.of(value)));
+            Map<String, List<String>> headers = new LinkedHashMap<>();
+            headers.put(name, Collections.singletonList(value));
+            return headers;
         }
 
         static @Nullable String first(@NotNull Map<String, List<String>> headers, String name) {
-            for (var e : headers.entrySet()) {
+            for (Map.Entry<String, List<String>> e : headers.entrySet()) {
                 if (e.getKey().equalsIgnoreCase(name) && !e.getValue().isEmpty()) return e.getValue().get(0);
             }
             return null;
