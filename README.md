@@ -1,7 +1,5 @@
 # jsonproxy
 
-`ing.prometheusreengineer:jsonproxy:2.0.1`
-
 A loopback reverse proxy where bodies are JSON documents, not bytes. No GSON, no
 schema, no model classes: `Json` parses arbitrary blobs into plain
 `Map`/`List`/`String`/`Number`/`Boolean` and writes them back.
@@ -10,32 +8,49 @@ schema, no model classes: `Json` parses arbitrary blobs into plain
 [![Unit tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fjsonproxy%2Fbadges%2Funit-tests.json&style=for-the-badge)](https://github.com/prometheusreengineering/jsonproxy/actions/workflows/unit-tests.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fjsonproxy%2Fbadges%2Fcoverage.json&style=for-the-badge)](https://github.com/prometheusreengineering/jsonproxy/actions/workflows/unit-tests.yml)
 
-## Use it
+## Includes
 
-```kotlin
-repositories {
-    maven("https://maven.prometheusreengineer.ing")
-}
+- **The server:** `ProxyServer`, a reverse proxy on 127.0.0.1 in front of one upstream, set up with `Config` (port,
+  upstream, a route prefix, offline mode, the rules).
+- **Rules:** `Rule` and its builders, run in four phases (below); `Match` picks the requests a rule applies to.
+- **JSON:** `Json` parses into plain `Map`/`List`/`String`/`Number`/`Boolean` and writes them back, with dotted-path
+  `get`/`set`.
+- **Getting data out:** `Captures`, the newest exchange per route in memory and one JSON file per exchange on disk.
+- **No secrets in logs:** `Redact` hides query values and credential headers in every log line and capture.
+- **Java 8 and newer:** upstream requests go through `java.net.http` on Java 11+ and `HttpURLConnection` on Java 8;
+  `-Djsonproxy.upstream=httpclient` (or `urlconnection`) picks one by hand.
 
-dependencies {
-    implementation("ing.prometheusreengineer:jsonproxy:2.0.1")
-}
+## Usage
+
+```xml
+<repositories>
+    <repository>
+        <id>prometheus</id>
+        <url>https://maven.prometheusreengineer.ing/</url>
+    </repository>
+</repositories>
+
+<dependencies>
+    <dependency>
+        <groupId>ing.prometheusreengineer</groupId>
+        <artifactId>jsonproxy</artifactId>
+        <version>2.0.1</version>
+    </dependency>
+</dependencies>
 ```
 
+With Gradle: `implementation("ing.prometheusreengineer:jsonproxy:2.0.1")`.
+
 ```java
-new ProxyServer(new ProxyServer.Config()
+new ProxyServer(new Config()
         .port(8099)
         .upstream("https://api.example.com")
         .routePrefix("/v2")          // stripped before rules match
         .rules(MyRules.ALL)).start();
 ```
 
-## Java 8 and newer
-
-The jar is Java 8 bytecode, so it runs in any game from Minecraft 1.8.9 on. Upstream
-requests go through `java.net.http` on Java 11+ and through `HttpURLConnection` on
-Java 8, which sends PATCH by setting the connection's method field (allowed on 8).
-`-Djsonproxy.upstream=urlconnection` (or `httpclient`) picks one by hand.
+Built for Java 8+, so it runs in any game from Minecraft 1.8.9 on. It logs through Log4j, which it doesn't bring: the
+game has its own. [CLAUDE.md](CLAUDE.md) shows how each class works.
 
 ## The rule pipeline
 
