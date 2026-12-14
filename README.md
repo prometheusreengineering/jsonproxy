@@ -61,12 +61,12 @@ except where a rule deliberately answers.
 |-------|-----------------------|---------------------------------------------------------------------------------------------------------------------------------------|
 | 1     | `onRequest(req)`      | Edit the outgoing request. Chained — each rule sees the previous output.                                                              |
 | 2     | `respond(req)`        | Answer it yourself. First non-null wins — no later rule's `respond` runs and nothing is sent upstream; **`null` means "not mine"**, which is why writes pass through by default. |
-| 3     | `transform(req, res)` | Edit the response. Chained.                                                        |
+| 3     | `transform(req, res)` | Edit the response, upstream's or a rule's. Chained. Skipped when the proxy itself answered with an error (upstream failed: 502; offline: 503). |
 | 4     | `observe(exchange)`   | Read-only tap. Every matching rule, always — upstream, local, or failed.                                                              |
 
 A rule that throws is logged and skipped; it never breaks the request.
-`Exchange` carries both what the client received and, when a rule changed it,
-the untouched `upstream()` response.
+`Exchange` carries what the client received and, when a `transform` changed it,
+`upstream()`: the response as it was before (upstream's, or the one a rule answered with).
 
 ```java
 // read data out of a GET, parsed
@@ -96,23 +96,30 @@ composes with `.and()`/`.or()`/`.negate()`; it also has `jsonEquals(path, value)
 and `bodyContains`. Byte-level builders (`respond`, `rewrite`, `editRequest`, `tap`)
 exist for non-JSON traffic. For anything fancier, implement `Rule` directly.
 
-`Json` has `parse`/`tryParse`/`write`/`pretty`/`map`/`object`/`array` plus dotted-path
-`get(doc, "location.city")` and `set(doc, "items[0].id", v)`.
+`Json` has `parse`/`tryParse`/`write`/`pretty`/`map`/`object`/`array` plus dotted paths:
+`get(doc, "location.city")` and `get(doc, "items[0].id")` read, and `set(doc, "location.city", v)` writes, creating
+missing objects on the way. `set` takes object keys only, no `[0]`.
 
 ## Getting data out
 
 `Captures::record` is a ready-made tap: newest-per-route in memory
 (`Captures.latest("get.profile.me")`, `latestJson(...)`) and a JSON envelope per
-exchange under `captures/` holding method, target, status, origin, timing, the
+exchange on disk holding method, target, status, origin, timing, the
 request body, response headers, the response — and `upstream_response` when a
-rule changed it.
+`transform` changed it. The folder is `captures/` in the working directory unless
+`Config.captureDir` (or `Captures.directory`) says otherwise, and
+`Captures.writeToDisk(false)` keeps them in memory only.
 
 Logs and captures get pasted into bug reports, so they never hold secrets:
 query values are written as `***` (`/has-joined/name?token=***`), and so are
 credential headers (`Authorization`, `Cookie`, `Set-Cookie`, ...). Bodies are
 kept as they are.
 
-Control endpoints are matched before the rules and never forwarded.
+Control endpoints are matched before the rules and never forwarded:
+`GET /__proxy/rules` (the rule names), `/__proxy/captures` (the newest exchange per
+route) and `/__proxy/captures/<slug>` (that exchange's response).
+
+With `Config.offline(true)` nothing is sent upstream: a request no rule answers gets a 503.
 
 ## Disclaimer
 
