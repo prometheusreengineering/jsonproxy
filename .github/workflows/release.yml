@@ -1,7 +1,16 @@
 name: Release
 
-# Push a tag like v1.2.3 to deploy ing.prometheusreengineer:jsonproxy:1.2.3 to prometheusreengineering/maven,
-# served at maven.prometheusreengineer.ing. The tag sets the version; the pom's <version> is only for local builds.
+# Push a tag like v1.2.3 to:
+#   1. build and test it with the tag's version (the pom's <version> is only for local builds),
+#   2. deploy it as ing.prometheusreengineer:jsonproxy:<version> to prometheusreengineering/maven, served at
+#      https://maven.prometheusreengineer.ing/,
+#   3. deploy the same to GitHub Packages (https://maven.pkg.github.com/<owner>/<repo>),
+#   4. create a GitHub release with the jars attached and .github/release-notes/<tag>.md as its notes (GitHub's
+#      generated notes when there's no such file).
+# Each step can run again: a version already in a repository is skipped, and an existing release gets the jars again.
+#
+# Needs the secret MAVEN_REPO_DEPLOY_KEY: the private half of a deploy key with write access on
+# prometheusreengineering/maven.
 
 on:
   push:
@@ -12,32 +21,62 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write # the GitHub release
+  packages: write # GitHub Packages
+
+env:
+  GROUP: ing.prometheusreengineer
+  ARTIFACT: jsonproxy
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # JDK 25: --release 8 needs 9 or newer
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
           cache: maven
+          # writes ~/.m2/settings.xml with credentials for GitHub Packages
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+
       - name: Set version from tag
-        run: mvn -B -ntp versions:set -DnewVersion="${GITHUB_REF_NAME#v}" -DgenerateBackupPoms=false
-      # Build and test before touching the maven repository, so a failing build deploys nothing.
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mvn -B -ntp versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+
+      # Build and test before touching any repository, so a failing build deploys nothing.
       - name: Build and test
         run: mvn -B -ntp verify
-      - uses: actions/checkout@v4
+
+      - name: Collect jars
+        run: |
+          mkdir -p dist
+          for suffix in "" -sources -javadoc; do
+            cp "target/$ARTIFACT-$VERSION$suffix.jar" dist/
+          done
+          ls -l dist
+
+      - uses: actions/checkout@v7
         with:
           repository: prometheusreengineering/maven
           ssh-key: ${{ secrets.MAVEN_REPO_DEPLOY_KEY }}
           path: maven-repo
+
+      # mvn deploy, not deploy-file: it publishes the project's own pom, with its dependencies.
       - name: Deploy to prometheusreengineering/maven
         run: >
-          mvn -B -ntp deploy -DskipTests
+          mvn -B -ntp deploy -DskipTests -Djacoco.skip=true
           -DaltDeploymentRepository="prometheus::file://$GITHUB_WORKSPACE/maven-repo"
+
       - name: Push prometheusreengineering/maven
         working-directory: maven-repo
         run: |
@@ -48,7 +87,32 @@ jobs:
             echo "Nothing to deploy: this version is already there."
             exit 0
           fi
-          git commit -m "deploy[auto]: ing.prometheusreengineer:jsonproxy:${GITHUB_REF_NAME#v}"
-          # Other projects deploy to this repository too.
+          git commit -m "deploy[auto]: $GROUP:$ARTIFACT:$VERSION"
+          # other projects deploy to this repository too
           git pull --rebase
           git push
+
+      - name: Deploy to GitHub Packages
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # GitHub Packages refuses to overwrite a version, so skip it when a previous run already deployed it
+          url="https://maven.pkg.github.com/${GITHUB_REPOSITORY,,}"
+          pom="$url/${GROUP//.//}/$ARTIFACT/$VERSION/$ARTIFACT-$VERSION.pom"
+          if curl -sfI -u "$GITHUB_ACTOR:$GITHUB_TOKEN" "$pom" > /dev/null; then
+            echo "$ARTIFACT:$VERSION is already on GitHub Packages"
+            exit 0
+          fi
+          mvn -B -ntp deploy -DskipTests -Djacoco.skip=true -DaltDeploymentRepository="github::$url"
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=".github/release-notes/$GITHUB_REF_NAME.md"
+          if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.jar --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/*.jar --title "jsonproxy $VERSION" "$@"
+          fi
