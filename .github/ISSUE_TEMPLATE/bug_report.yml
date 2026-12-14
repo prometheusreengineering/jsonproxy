@@ -1,0 +1,47 @@
+name: Bug report
+description: The proxy, a rule or Json behaves wrongly.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! This is the proxy library. If a Prometheus patch that uses it (minecraft-dawn) doesn't
+        work in game, report it on that patch's repo.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The request (method, route, body), the rules it matched, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: jsonproxy version
+      placeholder: 2.0.1
+    validations:
+      required: true
+  - type: input
+    id: java
+    attributes:
+      label: Java version
+      description: And the upstream client, if you picked one with `-Djsonproxy.upstream`.
+      placeholder: "8, urlconnection"
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows, macOS, Linux]
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The proxy's log lines or the stack trace, and the capture from `captures/` if there is one. Both
+        hide query values and credential headers, but check the bodies before posting.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the existing issues.
+          required: true
