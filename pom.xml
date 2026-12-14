@@ -125,8 +125,37 @@
                 <configuration>
                     <excludedGroups>${excludedGroups}</excludedGroups>
                     <!-- UrlConnectionUpstream sends PATCH through HttpURLConnection's own field, which Java 8 allows -->
-                    <argLine>--add-opens java.base/java.net=ALL-UNNAMED --add-opens java.base/sun.net.www.protocol.https=ALL-UNNAMED</argLine>
+                    <argLine>@{argLine} --add-opens java.base/java.net=ALL-UNNAMED --add-opens java.base/sun.net.www.protocol.https=ALL-UNNAMED</argLine>
                 </configuration>
+            </plugin>
+
+            <!-- Coverage of the unit tests, in target/site/jacoco/; CI merges every run's (unit-tests.yml). Report only. -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.14</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>ing.prometheusreengineer.jsonproxy.*</include>
+                            </includes>
+                            <excludes>
+                                <exclude>ing.prometheusreengineer.jsonproxy.test.*</exclude>
+                            </excludes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
 
             <!-- 3.x for -DaltDeploymentRepository=id::url, which release.yml deploys with. -->
