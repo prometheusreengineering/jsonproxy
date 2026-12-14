@@ -42,9 +42,11 @@ so pull requests from forks run it too.
 
 ### Releasing
 
-Bump the version in `pom.xml` and the README, then push a tag like `v2.0.2`. The release workflow builds and tests that
-version and deploys it to the Prometheus Maven repo (maven.prometheusreengineer.ing). Then update the version the
-projects that use it depend on (Dawn's `jsonproxy_version`).
+Write the release notes in `.github/release-notes/v<version>.md`, bump the version in `pom.xml` and the README's Usage,
+commit, then push a tag like `v2.0.2`. The release workflow builds and tests that version (the tag sets it), deploys it
+to the Prometheus Maven repo (maven.prometheusreengineer.ing) and GitHub Packages, and creates the GitHub release with
+the jars and those notes (GitHub's generated ones if the file is missing). Run again, it skips what's already deployed
+and attaches the jars again. Then update the version the projects that use it (Dawn's `jsonproxy.version`) depend on.
 
 ### AI
 
