@@ -7,6 +7,8 @@ schema, no model classes: `Json` parses arbitrary blobs into plain
 `Map`/`List`/`String`/`Number`/`Boolean` and writes them back.
 
 [![Discord](https://img.shields.io/discord/1197794960985043034?style=for-the-badge&label=Discord&color=rgb(88%2C%20101%2C%20242)%20)](https://discord.gg/BFDWmPfmXg)
+[![Unit tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fjsonproxy%2Fbadges%2Funit-tests.json&style=for-the-badge)](https://github.com/prometheusreengineering/jsonproxy/actions/workflows/unit-tests.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fjsonproxy%2Fbadges%2Fcoverage.json&style=for-the-badge)](https://github.com/prometheusreengineering/jsonproxy/actions/workflows/unit-tests.yml)
 
 ## Use it
 
@@ -100,6 +102,9 @@ Control endpoints are matched before the rules and never forwarded.
 ## Disclaimer
 
 This project is intended for educational purposes only. We are not responsible for any damage caused by this project.
+
+Prometheus is not affiliated with or endorsed by Mojang, Microsoft, or any client or mod its patches target, or their
+developers.
 
 ## License
 
