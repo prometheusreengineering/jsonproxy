@@ -256,10 +256,21 @@ public final class Json {
                     case 'n': sb.append('\n'); break;
                     case 'r': sb.append('\r'); break;
                     case 't': sb.append('\t'); break;
-                    case 'u': sb.append((char) Integer.parseInt(s.substring(i, i + 4), 16)); i += 4; break;
+                    case 'u': sb.append(unicode()); break;
                     default: throw err("bad escape \\" + e);
                 }
             }
+        }
+
+        /** The four hex digits after {@code \\u}, as a char; a short or non-hex escape is a parse error. */
+        private char unicode() {
+            if (i + 4 > s.length()) throw err("unexpected end in \\u escape");
+            String hex = s.substring(i, i + 4);
+            for (int k = 0; k < 4; k++) {
+                if (Character.digit(hex.charAt(k), 16) < 0) throw err("bad \\u escape " + hex);
+            }
+            i += 4;
+            return (char) Integer.parseInt(hex, 16);
         }
 
         private @Unmodifiable Object parseNumber() {
