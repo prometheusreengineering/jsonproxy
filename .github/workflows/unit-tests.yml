@@ -73,8 +73,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux, os: ubuntu-latest, java: "21" }
-          - { name: windows, os: windows-latest, java: "21" }
+          - { name: linux, os: ubuntu-latest, java: "25" }
+          - { name: windows, os: windows-latest, java: "25" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -122,7 +122,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
       # The CLI that makes the coverage report. Cached by version: Maven Central sometimes answers 404 or 429 to CI.
       - uses: actions/cache@v4
         id: jacoco

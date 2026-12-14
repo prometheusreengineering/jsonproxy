@@ -61,7 +61,7 @@ built against it.
 `.github/workflows/unit-tests.yml` runs on pushes to `master` and on pull requests, forks included: no account, token
 or secret.
 
-- **Unit tests:** `mvn verify` on Linux and Windows, Java 21.
+- **Unit tests:** `mvn verify` on Linux and Windows, Java 25.
 - **Coverage:** each run reported against the classes it compiled, from both source roots (`SOURCES`,
   comma-separated), then merged by source line (`.github/scripts/coverage_report.py`).
 - **Reporting:** `pr-report.yml` (on `workflow_run`, so it only runs from `master`) posts the Tests and Coverage check
