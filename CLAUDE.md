@@ -72,7 +72,7 @@ or secret.
   Maven Central sometimes answers CI with 404 or 429.
 - `coverage_report.py`, `pr_report.py`, `pr-report.yml` and the `on:`/`duplicates` block are shared with
   minecraft-lunar, minecraft-essential, minecraft-dawn, prometheus-minecraft, minecraft-lib and verity: change them in all
-  seven.
+  seven. assetviewer has `coverage_report.py`, `pr_report.py` and `pr-report.yml` too (not the `on:` block: it's a web app with its own CI).
 - `release.yml`, on a pushed `v*.*.*` tag: deploys that version to the Prometheus Maven repo and GitHub Packages, and
   creates the GitHub release with `.github/release-notes/<tag>.md` (see CONTRIBUTING). It needs the
   `MAVEN_REPO_DEPLOY_KEY` secret.
