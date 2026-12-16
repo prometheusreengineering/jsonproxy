@@ -34,12 +34,12 @@ schema, no model classes: `Json` parses arbitrary blobs into plain
     <dependency>
         <groupId>ing.prometheusreengineer</groupId>
         <artifactId>jsonproxy</artifactId>
-        <version>2.0.1</version>
+        <version>2.0.2</version>
     </dependency>
 </dependencies>
 ```
 
-With Gradle: `implementation("ing.prometheusreengineer:jsonproxy:2.0.1")`.
+With Gradle: `implementation("ing.prometheusreengineer:jsonproxy:2.0.2")`.
 
 ```java
 new ProxyServer(new Config()
