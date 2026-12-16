@@ -64,7 +64,7 @@ or secret.
 - **Unit tests:** `mvn verify` on Linux and Windows, Java 25.
 - **Coverage:** each run reported against the classes it compiled, from both source roots (`SOURCES`,
   comma-separated), then merged by source line (`.github/scripts/coverage_report.py`).
-- **Reporting:** `pr-report.yml` (on `workflow_run`, so it only runs from `master`) posts the Tests and Coverage check
+- **Reporting:** `pr-report.yml` (on `workflow_run`, so it only runs from `master`) posts one embed per run to Discord's CI channel (`pr_report.py discord`, with the org secret `DISCORD_CI_WEBHOOK`; nothing without it) and the Tests and Coverage check
   runs on the commit, with no pull request comments, and `master` runs push the unit tests and coverage badges to the
   orphan `badges` branch.
 - A push to `master` whose code a successful run already tested, usually a merge, skips every job (`duplicates`). A new
