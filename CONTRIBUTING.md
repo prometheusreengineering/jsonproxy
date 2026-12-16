@@ -42,7 +42,7 @@ so pull requests from forks run it too.
 
 ### Releasing
 
-Write the release notes in `.github/release-notes/v<version>.md`, bump the version in `pom.xml` and the README's Usage,
+Write the release notes in `.github/release-notes/v<version>.md` (in [the pattern every release follows](https://github.com/prometheusreengineering/.github/blob/main/RELEASE_NOTES.md)), bump the version in `pom.xml` and the README's Usage,
 commit, then push a tag like `v2.0.2`. The release workflow builds and tests that version (the tag sets it), deploys it
 to the Prometheus Maven repo (maven.prometheusreengineer.ing) and GitHub Packages, and creates the GitHub release with
 the jars and those notes (GitHub's generated ones if the file is missing). Run again, it skips what's already deployed
