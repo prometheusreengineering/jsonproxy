@@ -11,13 +11,13 @@ import ing.prometheusreengineer.jsonproxy.Rule;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,9 +47,6 @@ public final class HttpbinProxy implements AutoCloseable {
 
     private final ProxyServer proxy;
     private final List<Exchange> seen = Collections.synchronizedList(new ArrayList<>());
-    private final HttpClient client = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
     private final int requestedPort;
     private int port = -1;
 
@@ -62,7 +59,7 @@ public final class HttpbinProxy implements AutoCloseable {
         this.requestedPort = port;
         List<Rule> rules = new ArrayList<>();
         rules.add(Rule.tap("print-headers", Match.any(), this::report));
-        rules.addAll(List.of(extra));
+        rules.addAll(Arrays.asList(extra));
         this.proxy = new ProxyServer(new Config()
                 .label("httpbin-proxy")
                 .port(port)
@@ -85,26 +82,38 @@ public final class HttpbinProxy implements AutoCloseable {
     public String baseUrl() { return "http://127.0.0.1:" + port(); }
 
     /** Every exchange the proxy has handled, oldest first. */
-    public List<Exchange> seen() { return List.copyOf(seen); }
+    public List<Exchange> seen() {
+        synchronized (seen) {
+            return new ArrayList<>(seen);
+        }
+    }
 
     /**
      * GET {@code route} through the proxy, so it lands on {@code httpbin.org/<route>}.
      *
      * @param headers alternating name/value pairs added to the outgoing request
      */
-    public Res get(String route, String... headers) throws IOException, InterruptedException {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(baseUrl() + route))
-                .timeout(Duration.ofSeconds(30))
-                .GET();
-        for (int i = 0; i + 1 < headers.length; i += 2) b.header(headers[i], headers[i + 1]);
+    public Res get(String route, String... headers) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL(baseUrl() + route).openConnection();
+        connection.setConnectTimeout(10_000);
+        connection.setReadTimeout(30_000);
+        for (int i = 0; i + 1 < headers.length; i += 2) connection.setRequestProperty(headers[i], headers[i + 1]);
 
-        HttpResponse<byte[]> res = client.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
-
+        int status = connection.getResponseCode();
         Map<String, List<String>> out = new LinkedHashMap<>();
-        res.headers().map().forEach((name, values) -> {
-            if (!name.startsWith(":")) out.put(name, values); // HTTP/2 pseudo-headers aren't real headers
+        connection.getHeaderFields().forEach((name, values) -> {
+            if (name != null) out.put(name, values); // null is the status line
         });
-        return new Res(res.statusCode(), out, res.body());
+        try (InputStream in = status >= 400 ? connection.getErrorStream() : connection.getInputStream()) {
+            return new Res(status, out, readAll(in));
+        }
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        for (int n; in != null && (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+        return out.toByteArray();
     }
 
     // ---- the tap ------------------------------------------------------------
@@ -122,7 +131,7 @@ public final class HttpbinProxy implements AutoCloseable {
         headers(sb, "echoed by upstream (what actually arrived)", echoedHeaders(x));
         headers(sb, "response headers (as upstream replied)", x.res().headers());
 
-        LOG.info(sb.toString().stripTrailing());
+        LOG.info(sb.toString().trim());
     }
 
     /**
@@ -133,7 +142,7 @@ public final class HttpbinProxy implements AutoCloseable {
     private static Map<String, List<String>> echoedHeaders(Exchange x) {
         Map<String, Object> echoed = Json.object(Json.get(x.originalJson(), "headers"));
         Map<String, List<String>> out = new LinkedHashMap<>();
-        echoed.forEach((name, value) -> out.put(name, List.of(String.valueOf(value))));
+        echoed.forEach((name, value) -> out.put(name, Collections.singletonList(String.valueOf(value))));
         return out;
     }
 
@@ -158,29 +167,30 @@ public final class HttpbinProxy implements AutoCloseable {
         int port = 0;
         String route = "/get";
         boolean serve = false;
-        List<String> a = List.of(args);
+        List<String> a = Arrays.asList(args);
         for (int i = 0; i < a.size(); i++) {
             switch (a.get(i)) {
-                case "--port" -> port = Integer.parseInt(a.get(++i));
-                case "--route" -> route = a.get(++i);
-                case "--serve" -> serve = true;
-                default -> {
+                case "--port":
+                    port = Integer.parseInt(a.get(++i));
+                    break;
+                case "--route":
+                    route = a.get(++i);
+                    break;
+                case "--serve":
+                    serve = true;
+                    break;
+                default:
                     System.err.println("usage: HttpbinProxy [--port N] [--route /get] [--serve]");
                     System.exit(2);
-                }
             }
         }
 
-        HttpbinProxy app = new HttpbinProxy(serve && port == 0 ? 8102 : port);
-        app.start();
-
-        if (serve) {
-            LOG.info("try: curl -s {}{}", app.baseUrl(), route);
-            Thread.currentThread().join();   // the tap logs; Ctrl-C to stop
-            return;
-        }
-
-        try (app) {
+        try (HttpbinProxy app = new HttpbinProxy(serve && port == 0 ? 8102 : port)) {
+            app.start();
+            if (serve) {
+                LOG.info("try: curl -s {}{}", app.baseUrl(), route);
+                Thread.currentThread().join();   // the tap logs; Ctrl-C to stop
+            }
             Res res = app.get(route, "X-Jsonproxy", "hello-from-the-test-app");
             LOG.info("body:\n{}", Json.pretty(res.json()));
         }

@@ -8,8 +8,9 @@ import ing.prometheusreengineer.jsonproxy.Upstream;
 import ing.prometheusreengineer.jsonproxy.UrlConnectionUpstream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -20,18 +21,29 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Every method through the proxy, with each upstream client: {@code java.net.http} (Java 11+) and
- * {@code HttpURLConnection} (Java 8), against a loopback upstream that echoes what it got.
+ * {@code HttpURLConnection} (Java 8), against a loopback upstream that echoes what it got. On Java 8 only the second
+ * exists.
  */
 class UpstreamTest {
     private static HttpServer echo;
     private static String upstream;
+
+    private static boolean java8() {
+        return System.getProperty("java.specification.version").equals("1.8");
+    }
+
+    static List<String> clients() {
+        return java8() ? Collections.singletonList("urlconnection") : Arrays.asList("httpclient", "urlconnection");
+    }
 
     @BeforeAll
     static void startEcho() throws IOException {
@@ -69,7 +81,7 @@ class UpstreamTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"httpclient", "urlconnection"})
+    @MethodSource("clients")
     void everyMethodGoesThrough(String client) throws Exception {
         ProxyServer proxy = start(client);
         try {
@@ -90,7 +102,7 @@ class UpstreamTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"httpclient", "urlconnection"})
+    @MethodSource("clients")
     void errorsEmptyAnswersAndRedirectsPassThrough(String client) throws Exception {
         ProxyServer proxy = start(client);
         try {
@@ -111,12 +123,23 @@ class UpstreamTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"httpclient", "urlconnection"})
+    @MethodSource("clients")
     void theChosenClientIsUsed(String client) {
         String previous = System.setProperty(Upstream.PROPERTY, client);
         try {
             String expected = client.equals("httpclient") ? "HttpClientUpstream" : "UrlConnectionUpstream";
             assertEquals(expected, Upstream.create().getClass().getSimpleName());
+        } finally {
+            restore(previous);
+        }
+    }
+
+    @Test
+    void withoutAChoiceTheJavaVersionDecides() {
+        String previous = System.clearProperty(Upstream.PROPERTY);
+        try {
+            assertEquals(java8() ? "UrlConnectionUpstream" : "HttpClientUpstream",
+                    Upstream.create().getClass().getSimpleName());
         } finally {
             restore(previous);
         }
@@ -176,17 +199,17 @@ class UpstreamTest {
 
     private static final class Answer {
         final int status;
-        final Map<String, java.util.List<String>> headers;
+        final Map<String, List<String>> headers;
         final String body;
 
-        Answer(int status, Map<String, java.util.List<String>> headers, String body) {
+        Answer(int status, Map<String, List<String>> headers, String body) {
             this.status = status;
             this.headers = headers;
             this.body = body;
         }
 
         String header(String name) {
-            for (Map.Entry<String, java.util.List<String>> e : headers.entrySet()) {
+            for (Map.Entry<String, List<String>> e : headers.entrySet()) {
                 if (name.equalsIgnoreCase(e.getKey()) && !e.getValue().isEmpty()) return e.getValue().get(0);
             }
             return null;

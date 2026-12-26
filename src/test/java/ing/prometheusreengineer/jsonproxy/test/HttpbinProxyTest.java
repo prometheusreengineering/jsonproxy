@@ -155,7 +155,7 @@ class HttpbinProxyTest {
     void firstAnswerWins() throws Exception {
         Res res = proxy.get(ANSWERED);
 
-        assertEquals(List.of("first"), RESPONDERS_RUN, "'second' must never have been asked");
+        assertEquals(Collections.singletonList("first"), RESPONDERS_RUN, "'second' must never have been asked");
         assertEquals("first", Json.get(res.json(), "from"));
     }
 
@@ -188,7 +188,7 @@ class HttpbinProxyTest {
     void nullRespondPassesThrough() throws Exception {
         Res res = proxy.get("/get");
 
-        assertEquals(List.of("opt-out"), RESPONDERS_RUN, "the responder ran, and declined");
+        assertEquals(Collections.singletonList("opt-out"), RESPONDERS_RUN, "the responder ran, and declined");
         assertEquals(200, res.status());
         assertEquals(HttpbinProxy.UPSTREAM + "/get", Json.get(res.json(), "url"),
                 "declining means httpbin answered, not the rule");

@@ -14,12 +14,13 @@ Please use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/
 
 ### Building and testing
 
-Use JDK 17 or newer: the library is Java 8 bytecode, but the tests use `java.net.http`. If `mvn` isn't on your PATH,
+Use JDK 11 or newer (CI uses 25): the library and its tests are Java 8 bytecode, except `src/main/java11`. If `mvn` isn't on your PATH,
 IntelliJ's bundled Maven works.
 
 ```
 mvn verify                          # JUnit 5 tests, the coverage report (target/site/jacoco/index.html) and the javadoc
 mvn verify -DexcludedGroups=network # without the tests that talk to httpbin.org
+mvn verify -Djvm=<jdk 8>/bin/java   # with the tests on Java 8, as CI also runs them
 mvn install                         # into ~/.m2, where a project can build against an unreleased version
 ```
 
@@ -27,7 +28,7 @@ The tests run a local upstream on the loopback address, once through each upstre
 `HttpURLConnection`, the one Java 8 uses). `HttpbinProxyTest` also goes through the real httpbin.org, and skips itself
 when that's unreachable.
 
-On every pull request, CI runs `mvn verify` on Linux and Windows. The Tests and Coverage checks on the pull request
+On every pull request, CI runs `mvn verify` on Linux and Windows, with the tests on Java 8 and 25. The Tests and Coverage checks on the pull request
 show the results, and the Coverage check marks the lines your change added that no test ran. No account is involved,
 so pull requests from forks run it too.
 
