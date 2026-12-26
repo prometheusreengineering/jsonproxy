@@ -49,19 +49,20 @@ built against it.
 ## Building / checking
 
 - Maven isn't on PATH on this machine. IntelliJ bundles it at
-  `C:/Program Files/JetBrains/IntelliJ IDEA 2025.3/plugins/maven-plugin/lib/maven3/bin/mvn`. The tests need JDK 17+
-  (`testRelease`).
+  `C:/Program Files/JetBrains/IntelliJ IDEA 2025.3/plugins/maven-plugin/lib/maven3/bin/mvn`. Building needs JDK 9+
+  (`--release`; `src/main/java11` 11+), and CI uses 25. The tests are Java 8 code too, and run on a Java 8 JVM with
+  `mvn verify -Djvm=<jdk 8>/bin/java`: there the proxy has only `UrlConnectionUpstream`.
 - `mvn verify` runs the JUnit 5 tests, the JaCoCo report (`target/site/jacoco/`, report only: no minimum) and the
   javadoc (`doclint`). `-DexcludedGroups=network` leaves out `HttpbinProxyTest`, which goes through the real
   httpbin.org and skips itself when that's unreachable. `UpstreamTest` runs a local upstream once through each client.
-- Surefire's `argLine` starts with `@{argLine}`, JaCoCo's agent; keep it there when changing the `--add-opens`.
+- The tests' `--add-opens` go through `JDK_JAVA_OPTIONS`, not `argLine`: Java 8 refuses the option but ignores the variable.
 
 ## CI
 
 `.github/workflows/unit-tests.yml` runs on pushes to `master` and on pull requests, forks included: no account, token
 or secret.
 
-- **Unit tests:** `mvn verify` on Linux and Windows, Java 25.
+- **Unit tests:** `mvn verify` on Linux and Windows, each with the tests on Java 8 (`-Djvm`) and on 25. JDK 25 always compiles.
 - **Coverage:** each run reported against the classes it compiled, from both source roots (`SOURCES`,
   comma-separated), then merged by source line (`coverage_report.py`).
 - **Reporting:** `pr-report.yml` (on `workflow_run`, so it only runs from `master`) posts one embed per run to Discord's CI channel (`pr_report.py discord`, with the org secret `DISCORD_CI_WEBHOOK`; nothing without it) and the Tests and Coverage check

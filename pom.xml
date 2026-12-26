@@ -64,8 +64,6 @@
                 <configuration>
                     <!-- Java 8: Minecraft 1.8.9-1.16 runs it. The java.net.http client is compiled on its own below. -->
                     <release>8</release>
-                    <!-- the tests use java.net.http themselves -->
-                    <testRelease>17</testRelease>
                 </configuration>
                 <executions>
                     <!-- src/main/java11: loaded by name only on Java 11+ (Upstream.create), so the jar still loads on 8 -->
@@ -124,8 +122,11 @@
                 <version>3.5.2</version>
                 <configuration>
                     <excludedGroups>${excludedGroups}</excludedGroups>
-                    <!-- UrlConnectionUpstream sends PATCH through HttpURLConnection's own field, which Java 8 allows -->
-                    <argLine>@{argLine} --add-opens java.base/java.net=ALL-UNNAMED --add-opens java.base/sun.net.www.protocol.https=ALL-UNNAMED</argLine>
+                    <environmentVariables>
+                        <!-- UrlConnectionUpstream sends PATCH through HttpURLConnection's own field, which Java 8 allows.
+                             Java 8 doesn't know the option, nor this variable, so it ignores it. -->
+                        <JDK_JAVA_OPTIONS>--add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/sun.net.www.protocol.https=ALL-UNNAMED</JDK_JAVA_OPTIONS>
+                    </environmentVariables>
                 </configuration>
             </plugin>
 
