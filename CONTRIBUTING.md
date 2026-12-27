@@ -6,7 +6,7 @@ Want help contributing? Join the [Discord](https://discord.gg/BFDWmPfmXg)!
 
 jsonproxy is a loopback reverse proxy whose rules see request and response bodies as parsed JSON. The Prometheus
 patches use it to change what a game and its backend say to each other:
-[minecraft-dawn](https://github.com/prometheusreengineering/minecraft-dawn) shades it in under its own package.
+[dawn](https://github.com/prometheusreengineering/dawn) shades it in under its own package.
 
 [CLAUDE.md](CLAUDE.md) has the details: how a request goes through the proxy, what each class does, and the rules.
 
