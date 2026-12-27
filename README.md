@@ -4,9 +4,9 @@ A loopback reverse proxy where bodies are JSON documents, not bytes. No GSON, no
 schema, no model classes: `Json` parses arbitrary blobs into plain
 `Map`/`List`/`String`/`Number`/`Boolean` and writes them back.
 
-[![Discord](https://img.shields.io/discord/1197794960985043034?style=for-the-badge&label=Discord&color=rgb(88%2C%20101%2C%20242)%20)](https://discord.gg/BFDWmPfmXg)
-[![Unit tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fjsonproxy%2Fbadges%2Funit-tests.json&style=for-the-badge)](https://github.com/prometheusreengineering/jsonproxy/actions/workflows/unit-tests.yml)
-[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fjsonproxy%2Fbadges%2Fcoverage.json&style=for-the-badge)](https://github.com/prometheusreengineering/jsonproxy/actions/workflows/unit-tests.yml)
+[![Discord](https://raw.githubusercontent.com/prometheusreengineering/.github/badges/discord.svg)](https://discord.gg/BFDWmPfmXg)
+[![Unit tests](https://raw.githubusercontent.com/prometheusreengineering/jsonproxy/badges/unit-tests.svg)](https://github.com/prometheusreengineering/jsonproxy/actions/workflows/unit-tests.yml)
+[![Coverage](https://raw.githubusercontent.com/prometheusreengineering/jsonproxy/badges/coverage.svg)](https://github.com/prometheusreengineering/jsonproxy/actions/workflows/unit-tests.yml)
 
 ## Includes
 
