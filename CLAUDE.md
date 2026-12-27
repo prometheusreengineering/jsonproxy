@@ -4,7 +4,7 @@ jsonproxy: a loopback reverse proxy whose rules see bodies as parsed JSON (`ing.
 README shows the API and the rule pipeline; [CONTRIBUTING.md](CONTRIBUTING.md) has the commit style (Conventional
 Commits), releasing and the project's AI policy.
 
-[minecraft-dawn](https://github.com/prometheusreengineering/minecraft-dawn) shades it in and renames its package
+[dawn](https://github.com/prometheusreengineering/dawn) shades it in and renames its package
 (`ing.prometheusreengineer.minecraft.dawn.shadow.jsonproxy`): the Prometheus loader adds a patch's jar as it is and
 loads no nested jars. So it runs inside every game Dawn runs in, and a change reaches players with Dawn's next release
 built against it.
